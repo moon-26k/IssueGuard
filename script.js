@@ -88,39 +88,40 @@ function resultRow({ item, category, match }) {
   return row;
 }
 
-function resultRow({ item, category, match }) {
-  const row = document.createElement('li');
-  const link = element('a', item.title, 'title');
-  link.href = item.html_url;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  link.append(icon('external'));
-  const badge = element('span', match + '% match', match >= threshold ? 'score strong' : 'score');
-  const meta = element('div', '', 'meta');
-  const type = element('span', category.label, 'type');
-  type.prepend(icon(category.icon));
-  const date = element('time', dateFormat.format(new Date(item.created_at)));
-  date.dateTime = item.created_at;
-  meta.append(element('span', '#' + item.number), element('span', '@' + (item.user?.login || 'ghost')), date);
-  row.append(link, badge, type, meta);
-  return row;
-}
-
-
-function makeFilters(rows) {
+function renderMatches(rows) {
   filters.replaceChildren();
+
+  // The initial view and all filter changes share the same list and pagination.
+  function selectFilter(selected, matches) {
+    for (const tab of filters.children) tab.setAttribute('aria-pressed', tab === selected);
+    items.replaceChildren();
+    more.hidden = true;
+    more.onclick = null;
+    if (!matches.length) {
+      items.append(element('li', 'No matches in this category.', 'no-items'));
+      return;
+    }
+
+    function addPage() {
+      const start = items.childElementCount;
+      const page = matches.slice(start, start + pageSize).map(resultRow);
+      items.append(...page);
+      more.hidden = items.childElementCount >= matches.length;
+      if (start) page[0]?.querySelector('a').focus({ preventScroll: true });
+    }
+    more.onclick = addPage;
+    addPage();
+  }
+
   for (const category of [null, ...categories]) {
     const subset = category ? rows.filter(row => row.category === category) : rows;
     const button = element('button', category?.tab || 'All');
+    button.type = 'button';
     button.append(element('span', subset.length, 'count'));
-    button.setAttribute('aria-pressed', category === null);
-    button.onclick = () => {
-      for (const tab of filters.children) tab.setAttribute('aria-pressed', tab === button);
-      showCategory(subset);
-    };
+    button.onclick = () => selectFilter(button, subset);
     filters.append(button);
   }
-  showCategory(rows);
+  selectFilter(filters.firstElementChild, rows);
 }
 
 function showResults(rows, repo, draft) {
@@ -132,7 +133,7 @@ function showResults(rows, repo, draft) {
       element('h3', 'Hold on! Possible duplicates found.'),
       element('p', `${summary} at least ${threshold}% of your keywords. Review before posting.`)
     );
-  } else {
+     } else {
     verdict.append(
       element('h3', 'Safe to post! No obvious duplicates found.'),
       element('p', rows.length
@@ -143,7 +144,7 @@ function showResults(rows, repo, draft) {
     newIssue.hidden = false;
   }
   if (rows.length) {
-    makeFilters(rows);
+    renderMatches(rows);
     $('#matches').hidden = false;
   }
   statusLine.replaceChildren(icon(strong ? 'alert' : 'check', 24), verdict);
@@ -212,7 +213,7 @@ form.addEventListener('submit', async event => {
     const groups = await Promise.all(categories.map(category => search(repo, terms, category, controller.signal)));
     const rows = groups.flat().filter(row => row.match > 0).sort((a, b) => b.match - a.match);
     showResults(rows, repo, draft);
-  } catch (error) {
+    } catch (error) {
     controller.abort();
     clearResults();
     statusLine.className = 'error';
@@ -245,3 +246,4 @@ $('#example').onclick = () => fillForm('microsoft/vscode', 'Dark mode support');
 $('#reset').onclick = () => fillForm('', '');
 $('#help').onclick = () => $('dialog').showModal();
 $('#close').onclick = () => $('dialog').close();
+
