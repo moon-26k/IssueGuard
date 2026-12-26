@@ -7,7 +7,72 @@
   <title>IssueGuard — GitHub duplicate issue checker</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 36'%3E%3Cpath fill='%232858eb' d='M16 1 31 7v9Q31 28 16 35 1 28 1 16V7Z'/%3E%3Cpath stroke='white' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round' d='m10 17 4 4 9-9'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
-  <script defer src="./script.js"></script>
+  <script defer src="./script.js?v=3"></script>
+  <style>
+    /* These additions work with the existing IssueGuard stylesheet. */
+    .bar-actions, .result-actions, .downloads, .history-entry {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .bar-actions { gap: 24px }
+    #history { min-height: 40px; font-weight: 500; color: #435067 }
+    #history:hover { color: var(--deep-blue) }
+    #history-dialog { width: 480px }
+    #history-dialog p { margin: 8px 0 16px; font-size: 14px }
+    #close-history, .remove-search { color: var(--subtle); width: 32px; height: 32px; flex: none }
+    .history-entry { border-top: 1px solid var(--line) }
+    .run-search {
+      display: grid;
+      flex: 1;
+      min-width: 0;
+      justify-content: stretch;
+      text-align: left;
+      gap: 0;
+      padding: 8px 0;
+    }
+    .run-search span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+    .run-search span + span { color: var(--subtle); font-weight: 400 }
+    #clear-history { margin-top: 8px; min-height: 32px }
+    .remove-search:hover, #clear-history { color: var(--error) }
+    .refine {
+      display: grid;
+      grid-template-columns: 2fr 1.25fr 1fr;
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .refine label, .result-actions { font-size: 14px }
+    .refine .field { height: 40px; gap: 8px; font-weight: 400 }
+    .result-actions { margin-top: 8px; flex-wrap: wrap; color: var(--subtle) }
+    .downloads { margin-left: auto }
+    .downloads button {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      min-height: 32px;
+      padding: 0 8px;
+      font-size: 13px;
+    }
+    .downloads button:hover:enabled { background: var(--wash) }
+    .downloads button:disabled { cursor: default; color: var(--muted); opacity: .65 }
+    #clear-filters { min-height: 32px; font-size: 13px }
+    @media (max-width: 600px) {
+      .bar-actions { gap: 16px }
+      .refine { grid-template-columns: 3fr 2fr; gap: 8px }
+      .refine label:first-child { grid-column: 1/-1 }
+      .refine input { font-size: 16px }
+      .refine .field { padding-inline: 8px }
+    }
+    @media (max-width: 440px) {
+      #help span { display: none }
+      #help { width: 32px }
+      .bar-actions { gap: 8px }
+      .result-actions, #clear-filters { font-size: 12px }
+      .downloads button { gap: 4px }
+    }
+    @media (max-width: 360px) {
+      .downloads svg { display: none }
+    }
+  </style>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -21,21 +86,24 @@
       <symbol id="check" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="9"/><path d="m8 12 2.7 2.7L16 9"/>
       </symbol>
-      <symbol id="pull" viewBox="0 0 24 24">
+       <symbol id="pull" viewBox="0 0 24 24">
         <circle cx="5" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/>
         <path d="M5 7v10m14 0V9a4 4 0 0 0-4-4h-4m3-3-3 3 3 3"/>
       </symbol>
-       <symbol id="alert" viewBox="0 0 24 24">
+      <symbol id="alert" viewBox="0 0 24 24">
         <path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4h.01"/>
       </symbol>
       <symbol id="external" viewBox="0 0 24 24">
         <path d="M5 19 19 5M6 5h13v13"/>
       </symbol>
       <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>
+      </symbol>
     </defs>
   </svg>
 
-  <header>
+   <header>
     <div class="bar">
       <div class="brand">
         <svg width="32" height="36" viewBox="0 0 32 36" aria-hidden="true">
@@ -44,12 +112,20 @@
         </svg>
         IssueGuard
       </div>
-      <button type="button" id="help" aria-haspopup="dialog">
-        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.75 2.75 0 1 1 4.5 2.3c-1 .8-1.8 1.2-1.8 2.7m0 3h.01"/>
-        </svg>
-        How it works
-      </button>
+      <div class="bar-actions">
+        <button type="button" id="history" aria-haspopup="dialog" aria-controls="history-dialog">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2"/>
+          </svg>
+          History
+        </button>
+        <button type="button" id="help" aria-haspopup="dialog" aria-label="How it works">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.75 2.75 0 1 1 4.5 2.3c-1 .8-1.8 1.2-1.8 2.7m0 3h.01"/>
+          </svg>
+          <span>How it works</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -119,7 +195,7 @@
           Reset
         </button>
       </div>
-       <div id="empty">
+      <div id="empty">
         <svg width="112" height="72" viewBox="0 0 112 72" fill="none" stroke-linecap="round" aria-hidden="true">
           <g stroke="#c0cfee" stroke-width="3">
             <path d="M31 17h45M31 35h35M31 53h26"/>
@@ -139,12 +215,43 @@
       </a>
       <div id="matches" hidden>
         <div id="filters" role="group" aria-label="Filter results"></div>
+        <div class="refine" role="group" aria-label="Refine results">
+          <label class="control">Title or number
+            <span class="field">
+              <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#search"/></svg>
+              <input id="filter-title" type="search" placeholder="Filter results" autocomplete="off">
+            </span>
+            </label>
+          <label class="control">Author
+            <span class="field">
+              <input id="filter-author" type="search" placeholder="@username" spellcheck="false" autocomplete="off">
+            </span>
+          </label>
+          <label class="control">Min. match
+            <span class="field">
+              <input id="filter-score" type="number" min="0" max="100" inputmode="numeric" placeholder="0">
+              <span>%</span>
+            </span>
+          </label>
+        </div>
+        <div class="result-actions">
+          <span id="result-count" role="status"></span>
+          <button type="button" id="clear-filters" hidden>Clear filters</button>
+          <div class="downloads" role="group" aria-label="Export all filtered results">
+            <button type="button" id="export-csv" aria-label="Export CSV" title="Export filtered results as CSV" disabled>
+              <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#download"/></svg>CSV
+            </button>
+            <button type="button" id="export-json" aria-label="Export JSON" title="Export filtered results as JSON" disabled>
+              <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#download"/></svg>JSON
+            </button>
+          </div>
+        </div>
         <ul id="items"></ul>
         <button id="more" hidden>Show more</button>
       </div>
     </section>
   </main>
-  <dialog aria-labelledby="help-title">
+  <dialog id="help-dialog" aria-labelledby="help-title">
     <div class="section-heading">
       <h2 id="help-title">How it works</h2>
       <button id="close" aria-label="Close">
@@ -154,7 +261,19 @@
     <p>Enter a public repository like <strong>facebook/react</strong> and a draft title. Your browser sends up to six keywords to the <a href="https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests" target="_blank" rel="noopener noreferrer">GitHub Search API</a>.</p>
     <p>IssueGuard checks up to 100 titles each from open issues, closed issues, and open pull requests. Your match score is the percentage of your distinct keywords found in a title, ignoring capitalization and common words.</p>
     <p>A score of <strong>60% or higher</strong> flags a possible duplicate. Different wording and GitHub’s search limits can hide matches, so review the results before posting.</p>
-    <p>IssueGuard never posts on your behalf.</p>
+    <p>Filters narrow the list without changing the overall verdict. CSV and JSON include every filtered result, even those behind “Show more”.</p>
+    <p>History saves your last 10 searches in this browser. You can remove them at any time. IssueGuard never posts on your behalf.</p>
+  </dialog>
+  <dialog id="history-dialog" aria-labelledby="history-title">
+    <div class="section-heading">
+      <h2 id="history-title">Search history</h2>
+      <button type="button" id="close-history" aria-label="Close history">
+        <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#cross"/></svg>
+      </button>
+    </div>
+    <p id="history-note" role="status"></p>
+    <div id="history-list"></div>
+    <button type="button" id="clear-history" hidden>Clear history</button>
   </dialog>
 </body>
 </html>
