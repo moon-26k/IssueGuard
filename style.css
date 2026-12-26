@@ -1,0 +1,289 @@
+:root {
+  color-scheme: light;
+  --ink: #151d30;
+  --subtle: #5b677d;
+  --muted: #6b778e;
+  --line: #e2e7ef;
+  --blue: #2858eb;
+  --deep-blue: #1946d1;
+  --wash: #eef3ff;
+  --error: #b52737;
+  --gutter: 24px;
+}
+
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body, h1, h2, h3, p, ul { margin: 0 }
+body {
+  background: white;
+  color: var(--ink);
+  font: 16px/24px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+svg { flex: none }
+.icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+button, input { font: inherit; color: inherit; background: none; border: 0; padding: 0 }
+button, #new-issue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--deep-blue);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+a { color: var(--deep-blue); text-underline-offset: 3px }
+button:hover, a:hover { color: #103598 }
+button:disabled { cursor: wait }
+:focus-visible { outline: 3px solid #8daaff; outline-offset: 3px }
+p { color: var(--subtle) }
+
+/* The header and content share the same mobile gutters. */
+header { border-bottom: 1px solid var(--line) }
+.bar, .label-row, .section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bar {
+  max-width: 1168px;
+  padding-inline: var(--gutter);
+  min-height: 72px;
+  margin-inline: auto;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 22px;
+  font-weight: 720;
+  letter-spacing: -.045em;
+}
+#help { min-height: 40px; color: #435067; font-weight: 500 }
+#help:hover, #reset:hover { color: var(--deep-blue) }
+.why, main {
+  width: min(688px, 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+.why { padding-block: 24px; border-bottom: 1px solid var(--line) }
+.why summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 650;
+  letter-spacing: -.015em;
+}
+.why summary::-webkit-details-marker { display: none }
+.why summary:hover, .why summary > svg:first-child { color: var(--blue) }
+.why .chevron { margin-left: auto; color: var(--subtle) }
+.why details[open] .chevron { transform: rotate(180deg) }
+.why p { margin-top: 8px; font-size: 15px; text-wrap: pretty }
+.why strong { font-weight: 600; color: var(--ink) }
+main { margin-block: 24px 48px }
+h1 { font-size: 36px; line-height: 48px; letter-spacing: -.045em; font-weight: 700 }
+h1 + p { margin-top: 8px; text-wrap: balance }
+h2 { font-size: 21px; line-height: 32px; letter-spacing: -.03em }
+
+/* Form */
+form { display: grid; gap: 24px; margin-top: 32px }
+.control { display: grid; gap: 8px; min-width: 0 }
+#example { position: relative }
+#example::after { content: ""; position: absolute; inset: -8px 0 }
+label { font-weight: 600; font-size: 15px; letter-spacing: -.01em }
+.field {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-inline: 16px;
+  min-width: 0;
+  height: 48px;
+  border-radius: 8px;
+  border: 1px solid #cad1de;
+  color: var(--subtle);
+  box-shadow: 0 1px 2px #1926450a;
+}
+.field:hover { border-color: #99a5b8 }
+.field:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px #2858eb1a;
+  color: var(--blue);
+}
+input { width: 100%; min-width: 0; height: 100%; color: var(--ink) }
+input:focus-visible { outline: none }
+input::placeholder { color: #68758a; opacity: 1 }
+.field:has([aria-invalid="true"]) { border-color: var(--error) }
+.error { color: var(--error); font-size: 14px }
+#submit {
+  height: 48px;
+  border-radius: 8px;
+  color: white;
+  background: var(--blue);
+  font-size: 16px;
+  box-shadow: 0 1px 2px #16306321;
+  transition: background .15s;
+}
+#submit:hover { background: var(--deep-blue) }
+#submit:active { background: #143aae }
+#submit:disabled { background: #4969ce }
+#submit:disabled svg {
+  border: 2px solid #ffffff70;
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+#submit:disabled use { display: none }
+@keyframes spin { to { transform: rotate(1turn) } }
+@media (prefers-reduced-motion: reduce) {
+  #submit:disabled svg { animation: none }
+}
+
+/* Results stay in the same column and use dividers instead of cards. */
+#results { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 24px }
+#reset { color: var(--subtle); font-weight: 500; min-height: 32px }
+#empty {
+    display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px 0;
+  font-size: 15px;
+  text-align: center;
+  text-wrap: balance;
+}
+#status:not(:empty) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 14px;
+}
+#status svg { color: var(--blue) }
+#status.error svg { color: inherit }
+#status h3 { font-size: 16px; font-weight: 650; letter-spacing: -.01em }
+#new-issue { margin: 8px 0 0 32px; text-decoration: none }
+#new-issue:hover, .title:hover { text-decoration: underline }
+#filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin-top: 16px;
+  border-bottom: 1px solid var(--line);
+}
+#filters button {
+  color: var(--subtle);
+  min-height: 48px;
+  border-bottom: 2px solid transparent;
+}
+#filters button:hover, #filters [aria-pressed="true"] { color: var(--deep-blue) }
+#filters [aria-pressed="true"] { border-bottom-color: var(--blue) }
+.count {
+  padding-inline: 8px;
+  font-size: 12px;
+  line-height: 20px;
+  border-radius: 16px;
+  background: #f0f2f6;
+  font-variant-numeric: tabular-nums;
+}
+[aria-pressed="true"] .count { background: var(--wash) }
+#items { list-style: none; padding: 0 }
+li {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  grid-template-areas: "title title score" "type meta meta";
+  gap: 8px;
+  align-items: start;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.title {
+  grid-area: title;
+  justify-self: start;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+.title:hover { color: var(--deep-blue) }
+.title svg { vertical-align: middle; margin-left: 8px; color: var(--muted) }
+.score, .type {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  padding-inline: 8px;
+  border-radius: 8px;
+  background: #f1f4f8;
+  color: #48556b;
+  white-space: nowrap;
+}
+.score { grid-area: score }
+.type { grid-area: type; justify-self: start }
+.strong { color: var(--deep-blue); background: var(--wash) }
+.meta {
+  grid-area: meta;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--subtle);
+  font-size: 14px;
+}
+.meta time::before { content: "·"; margin-right: 8px }
+#more { display: flex; margin: 16px auto 0; min-height: 40px }
+.no-items { padding: 24px 0; color: var(--subtle); display: block; font-size: 14px }
+
+/* Help opens on demand. */
+dialog {
+  color: var(--ink);
+  border: none;
+  padding: 24px;
+  border-radius: 16px;
+  max-width: min(480px, 100% - 32px);
+}
+dialog::backdrop { background: #121d3866 }
+dialog p { margin-top: 16px; font-size: 15px }
+#close { color: var(--ink); width: 32px; height: 32px }
+
+@media (max-width: 600px) {
+    .bar { min-height: 64px }
+  .brand { font-size: 20px }
+  .brand svg { width: 28px; height: 32px }
+  .why { padding-block: 16px }
+  .why p { font-size: 14px }
+  main { margin-block: 16px 32px }
+  h1 { font-size: 29px; line-height: 40px }
+  h1 + p { font-size: 15px }
+  form { margin-top: 24px; gap: 16px }
+  .field { gap: 8px }
+  #results { margin-top: 24px; padding-top: 16px }
+  #filters { justify-content: space-between; column-gap: 8px }
+  #filters button, #example { font-size: 13px }
+  .count { display: none }
+  .meta { font-size: 13px }
+  li {
+    grid-template-columns: minmax(0,1fr) auto;
+    grid-template-areas: "type score" "title title" "meta meta";
+  }
+}
+@media (max-width: 400px) {
+  :root { --gutter: 16px }
+  h1 { font-size: 26px; line-height: 32px }
+  label, #help { font-size: 14px }
+  #filters button { font-size: 12px }
+  input::placeholder { font-size: 14px }
+}
+@media (max-width: 350px) {
+  #example svg { display: none }
+  .meta time::before { content: none }
+}
