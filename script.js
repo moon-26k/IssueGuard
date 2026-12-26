@@ -39,7 +39,7 @@ async function search(repo, terms, category, signal) {
   if ([403, 429].includes(response.status)) {
     throw Error('GitHub limited your requests. Wait a few minutes and try again.');
   }
-  if ([404, 422].includes(response.status)) {
+if ([404, 422].includes(response.status)) {
     throw Error('GitHub couldn’t search this repository. Check its spelling and make sure it’s public.');
   }
   if (!response.ok) throw Error('GitHub is unavailable. Please try again shortly.');
@@ -88,41 +88,130 @@ function resultRow({ item, category, match }) {
   return row;
 }
 
-function renderMatches(rows) {
-  filters.replaceChildren();
+// Keep the complete search separate from the filtered view and its visible page.
+const titleFilter = $('#filter-title');
+const authorFilter = $('#filter-author');
+const scoreFilter = $('#filter-score');
+const csvButton = $('#export-csv');
+const jsonButton = $('#export-json');
+const tabs = [null, ...categories];
+let allRows = [];
+let filteredRows = [];
+let activeCategory = null;
 
-  // The initial view and all filter changes share the same list and pagination.
-  function selectFilter(selected, matches) {
-    for (const tab of filters.children) tab.setAttribute('aria-pressed', tab === selected);
-    items.replaceChildren();
-    more.hidden = true;
-    more.onclick = null;
-    if (!matches.length) {
-      items.append(element('li', 'No matches in this category.', 'no-items'));
-      return;
-    }
+function addPage() {
+  const start = items.childElementCount;
+  const page = filteredRows.slice(start, start + pageSize).map(resultRow);
+  items.append(...page);
+  more.hidden = items.childElementCount >= filteredRows.length;
+  if (start) page[0]?.querySelector('a').focus({ preventScroll: true });
+}
 
-    function addPage() {
-      const start = items.childElementCount;
-      const page = matches.slice(start, start + pageSize).map(resultRow);
-      items.append(...page);
-      more.hidden = items.childElementCount >= matches.length;
-      if (start) page[0]?.querySelector('a').focus({ preventScroll: true });
-    }
-    more.onclick = addPage;
+function updateMatches() {
+  const text = titleFilter.value.trim().toLowerCase();
+  const author = authorFilter.value.trim().toLowerCase().replace(/^@/, '');
+  const minimum = scoreFilter.valueAsNumber || 0;
+  const matches = allRows.filter(({ item, match }) => {
+    const titleMatches = item.title.toLowerCase().includes(text) || '#' + item.number === text
+      || String(item.number) === text;
+    const username = item.user?.login || 'ghost';
+    return titleMatches && username.toLowerCase().includes(author) && match >= minimum;
+  });
+
+  tabs.forEach((category, index) => {
+    const tab = filters.children[index];
+    const subset = category ? matches.filter(row => row.category === category) : matches;
+    tab.querySelector('.count').textContent = subset.length;
+    tab.setAttribute('aria-pressed', activeCategory === category);
+    if (activeCategory === category) filteredRows = subset;
+  });
+
+  const count = filteredRows.length;
+  $('#result-count').textContent = count === 1 ? '1 result' : count + ' results';
+  $('#clear-filters').hidden = !(activeCategory || titleFilter.value || authorFilter.value || scoreFilter.value);
+  csvButton.disabled = jsonButton.disabled = !count;
+  items.replaceChildren();
+  if (count) {
     addPage();
+  } else {
+    more.hidden = true;
+    const message = text || author || minimum ? 'No results match these filters.' : 'No matches in this category.';
+    items.append(element('li', message, 'no-items'));
   }
+}
 
-  for (const category of [null, ...categories]) {
-    const subset = category ? rows.filter(row => row.category === category) : rows;
+function renderMatches(rows) {
+  allRows = rows;
+  filters.replaceChildren();
+  for (const category of tabs) {
     const button = element('button', category?.tab || 'All');
     button.type = 'button';
-    button.append(element('span', subset.length, 'count'));
-    button.onclick = () => selectFilter(button, subset);
+    button.append(element('span', '', 'count'));
+    button.onclick = () => {
+      activeCategory = category;
+      updateMatches();
+    };
     filters.append(button);
   }
-  selectFilter(filters.firstElementChild, rows);
+  updateMatches();
 }
+
+function resetFilters() {
+  titleFilter.value = authorFilter.value = scoreFilter.value = '';
+  activeCategory = null;
+}
+
+more.onclick = addPage;
+$('.refine').oninput = () => {
+  if (scoreFilter.value) {
+    scoreFilter.value = Math.max(0, Math.min(100, Math.round(scoreFilter.valueAsNumber)));
+  }
+  updateMatches();
+};
+$('#clear-filters').onclick = () => {
+  resetFilters();
+  updateMatches();
+  titleFilter.focus();
+};
+
+// Export all filtered rows in ranking order, including pages not yet displayed.
+function csvCell(value) {
+  const text = String(value);
+  // Keep spreadsheet apps from treating user-supplied titles as formulas.
+  const safe = /^[\s\u0000-\u001f]*[=+@-]/.test(text) ? "'" + text : text;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
+
+function exportResults(format) {
+  if (!filteredRows.length) return;
+  const repo = repoInput.value.trim();
+  const records = filteredRows.map(({ item, category, match }) => ({
+    repository: repo,
+    number: item.number,
+    title: item.title,
+    type: category.label,
+    match_percent: match,
+    author: item.user?.login || 'ghost',
+    created_at: item.created_at,
+    url: item.html_url
+  }));
+  const csv = format === 'csv';
+  const content = csv
+    ? '\uFEFF' + [Object.keys(records[0]), ...records.map(Object.values)]
+        .map(row => row.map(csvCell).join(',')).join('\r\n')
+    : JSON.stringify(records, null, 2);
+  const file = new Blob([content], { type: csv ? 'text/csv;charset=utf-8' : 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = 'issueguard-' + repo.replace('/', '-') + '.' + format;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+csvButton.onclick = () => exportResults('csv');
+jsonButton.onclick = () => exportResults('json');
 
 function showResults(rows, repo, draft) {
   const strong = rows.filter(row => row.match >= threshold).length;
@@ -133,7 +222,7 @@ function showResults(rows, repo, draft) {
       element('h3', 'Hold on! Possible duplicates found.'),
       element('p', `${summary} at least ${threshold}% of your keywords. Review before posting.`)
     );
-     } else {
+  } else {
     verdict.append(
       element('h3', 'Safe to post! No obvious duplicates found.'),
       element('p', rows.length
@@ -160,7 +249,11 @@ function clearResults() {
   statusLine.replaceChildren();
   items.replaceChildren();
   filters.replaceChildren();
-  more.onclick = null;
+  allRows = [];
+  filteredRows = [];
+  more.hidden = true;
+  csvButton.disabled = jsonButton.disabled = true;
+  resetFilters();
 }
 
 function fieldError(input, message) {
@@ -190,6 +283,7 @@ function validate(repo, terms) {
 
 function setLoading(busy) {
   for (const control of form.elements) control.disabled = busy;
+  $('#history').disabled = busy;
   form.setAttribute('aria-busy', busy);
   $('#submit span').textContent = busy ? 'Checking GitHub…' : 'Check for Duplicates';
   $('#empty').hidden = true;
@@ -213,7 +307,8 @@ form.addEventListener('submit', async event => {
     const groups = await Promise.all(categories.map(category => search(repo, terms, category, controller.signal)));
     const rows = groups.flat().filter(row => row.match > 0).sort((a, b) => b.match - a.match);
     showResults(rows, repo, draft);
-    } catch (error) {
+    rememberSearch(repo, draft);
+  } catch (error) {
     controller.abort();
     clearResults();
     statusLine.className = 'error';
@@ -244,6 +339,92 @@ function fillForm(repo, title) {
 }
 $('#example').onclick = () => fillForm('microsoft/vscode', 'Dark mode support');
 $('#reset').onclick = () => fillForm('', '');
-$('#help').onclick = () => $('dialog').showModal();
-$('#close').onclick = () => $('dialog').close();
+$('#help').onclick = () => $('#help-dialog').showModal();
+$('#close').onclick = () => $('#help-dialog').close();
 
+// Save successful queries only. Replaying a search always fetches fresh data.
+const historyKey = 'issueguard.searches.v1';
+const historyLimit = 10;
+const historyDialog = $('#history-dialog');
+const historyList = $('#history-list');
+let temporaryHistory = false;
+let searches = readSearches();
+
+function readSearches() {
+  try {
+    const data = JSON.parse(localStorage.getItem(historyKey) || '[]');
+    return Array.isArray(data) ? data.filter(entry =>
+      typeof entry?.repo === 'string' && typeof entry?.draft === 'string'
+    ).slice(0, historyLimit) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSearches(entries) {
+  searches = entries;
+  try {
+    if (entries.length) localStorage.setItem(historyKey, JSON.stringify(entries));
+    else localStorage.removeItem(historyKey);
+    temporaryHistory = false;
+  } catch {
+    // Private browsing or a full storage quota should never block results.
+    temporaryHistory = true;
+  }
+}
+
+function rememberSearch(repo, draft) {
+  const otherSearches = searches.filter(entry =>
+    entry.repo.toLowerCase() !== repo.toLowerCase() || entry.draft.toLowerCase() !== draft.toLowerCase()
+  );
+  saveSearches([{ repo, draft }, ...otherSearches].slice(0, historyLimit));
+}
+
+function renderHistory() {
+  historyList.replaceChildren();
+  $('#clear-history').hidden = !searches.length;
+  const note = temporaryHistory ? 'History is available only in this tab.' : 'Saved in this browser.';
+  $('#history-note').textContent = searches.length
+    ? note + ' Select a search to run it again.'
+    : 'No recent searches. Completed checks will appear here.';
+
+  searches.forEach(({ repo, draft }, index) => {
+    const entry = element('div', '', 'history-entry');
+    const run = element('button', '', 'run-search');
+    run.append(element('span', repo), element('span', draft));
+    run.title = repo + ' — ' + draft;
+    run.onclick = () => {
+      historyDialog.close();
+      fillForm(repo, draft);
+      form.requestSubmit();
+    };
+    const remove = element('button', '', 'remove-search');
+    remove.setAttribute('aria-label', 'Remove ' + draft + ' from history for ' + repo);
+    remove.append(icon('cross', 18));
+    remove.onclick = () => {
+      saveSearches(searches.filter((_, i) => i !== index));
+      renderHistory();
+      const next = historyList.children[index] || historyList.lastElementChild;
+      (next?.querySelector('.remove-search') || $('#close-history')).focus();
+    };
+    entry.append(run, remove);
+    historyList.append(entry);
+  });
+}
+
+$('#history').onclick = () => {
+  renderHistory();
+  historyDialog.showModal();
+};
+$('#close-history').onclick = () => historyDialog.close();
+$('#clear-history').onclick = () => {
+  saveSearches([]);
+  renderHistory();
+  $('#close-history').focus();
+};
+window.addEventListener('storage', event => {
+  if (event.key === historyKey || event.key === null) {
+    searches = readSearches();
+    if (historyDialog.open) renderHistory();
+  }
+});
